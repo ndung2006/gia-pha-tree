@@ -8,7 +8,7 @@ import {
 
 /**
  * Mục 2 cải tiến 12/12/2026: so sánh trước khi lưu/nhập/hoàn tác.
- * Logic thuần (không phụ thuộc React/Supabase) để test bằng script:
+ * Logic thuần (không phụ thuộc React/server) để test bằng script:
  * - buildMemberDiff: ô nào sẽ đổi, người thêm, người bị xóa.
  * - Cờ "Lùi phiên bản": giá trị mới trùng một giá trị cũ đã bị sửa đi
  *   trong member_changes của cùng người + cùng cột.

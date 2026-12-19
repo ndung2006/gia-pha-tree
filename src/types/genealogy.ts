@@ -140,7 +140,7 @@ export type UserRole = 'guest' | 'member' | 'admin';
 
 export interface AppSettings {
   id: string;
-  // Không còn cột mật khẩu chữ thường (lệnh 004): đăng nhập dùng Supabase Auth.
+  // Không còn cột mật khẩu chữ thường: đăng nhập qua server tự host.
   /** Email nhận nhắc giỗ tự động (bản Nâng cấp; trống = chỉ nhắc trong app). */
   reminder_email?: string;
   /** Nhắc trước ngày giỗ bao nhiêu ngày (mặc định 3). */
@@ -251,7 +251,7 @@ export const CHANGE_SOURCE_LABELS: Record<ChangeSource, string> = {
 
 /**
  * Ngữ cảnh ghi kèm mỗi lần ghi members (5 cột last_* trên bảng members).
- * Trigger trên Supabase chép sang member_changes. `confirmedBy` lưu ở cột
+ * Trigger trong PostgreSQL chép sang member_changes. `confirmedBy` lưu ở cột
  * last_change_note, `requestId` ở last_request_id.
  */
 export interface ChangeContext {

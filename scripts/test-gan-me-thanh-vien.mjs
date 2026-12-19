@@ -1,8 +1,8 @@
-// Test lệnh 021 lần 3: RPC set_child_mother (Thành viên gán mẹ cho con)
-// trên Postgres cục bộ bằng PGlite, chạy toàn bộ supabase/schema.sql
-// (2 lần, kiểm chạy lại không lỗi). KHÔNG đụng Supabase thật.
-// Chạy: npm i -D @electric-sql/pglite && node scripts/test-gan-me-thanh-vien.mjs
-// (hoặc đặt PGLITE_MODULE trỏ tới module PGlite đã cài).
+// Test lệnh 021 lần 3: hàm set_child_mother (Thành viên gán mẹ cho con)
+// trên Postgres cục bộ bằng PGlite, chạy toàn bộ server/schema.sql
+// (2 lần, kiểm chạy lại không lỗi). Vai trò truyền qua tham số p_role
+// như server Node làm sau khi kiểm tra phiên đăng nhập.
+// Chạy: node scripts/test-gan-me-thanh-vien.mjs
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -18,21 +18,7 @@ try {
 }
 const here = dirname(fileURLToPath(import.meta.url));
 const db = new PGlite();
-await db.exec(`
-create role anon; create role authenticated; create schema auth;
-create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true),''),'{}')::jsonb $$;
-create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
-grant usage on schema auth to anon, authenticated; grant execute on all functions in schema auth to anon, authenticated;
-create publication supabase_realtime; create schema storage;
-create table storage.buckets(id text primary key, name text, public boolean);
-create table storage.objects(id serial, bucket_id text, name text, owner uuid);
-create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name,'/') $$;
-alter table storage.objects enable row level security;
-grant usage on schema public to anon, authenticated;
-alter default privileges in schema public grant all on functions to anon, authenticated;
-alter default privileges in schema public grant all on tables to anon, authenticated;
-grant usage on schema storage to anon, authenticated;`);
-const schema = readFileSync(join(here, '../supabase/schema.sql'), 'utf8');
+const schema = readFileSync(join(here, '../server/schema.sql'), 'utf8');
 await db.exec(schema);
 await db.exec(schema); // chạy lại lần 2: phải không lỗi
 await db.exec(`
@@ -46,10 +32,10 @@ insert into public.members(id, ho_ten, vai_tro, gioi_tinh, doi, id_bo, id_chong)
 update public.members set xac_nhan='da_xac_nhan', xac_nhan_boi='Thành viên xác nhận – A' where id='C2';`);
 let pass=0, fail=0;
 const ok=(c,m)=>{ if(c){pass++;console.log('OK  ',m);} else {fail++;console.log('FAIL',m);} };
-async function as(claims, sql){ await db.exec(`reset role; select set_config('request.jwt.claims','${JSON.stringify(claims)}',false); set role ${claims?'authenticated':'anon'};`);
- try{const r=await db.query(sql); await db.exec('reset role'); return {r};}catch(e){await db.exec('reset role'); return {e:e.message};}}
-const mem={app_metadata:{role:'member'}}, adm={app_metadata:{role:'admin'}}, none={app_metadata:{}};
-const call=(m,ch,ten='Nguyễn Văn A',note='Thành viên xác nhận thông tin — test')=>`select * from public.set_child_mother('${m}','${JSON.stringify(ch)}'::jsonb,'${ten}','${note}','b1')`;
+async function as(role, sql){
+ try{const r=await db.query(sql.replaceAll('__ROLE__', role)); return {r};}catch(e){return {e:e.message};}}
+const mem='member', adm='admin', none='';
+const call=(m,ch,ten='Nguyễn Văn A',note='Thành viên xác nhận thông tin — test')=>`select * from public.set_child_mother('${m}','${JSON.stringify(ch)}'::jsonb,'${ten}','${note}','b1','__ROLE__')`;
 const row=async(id)=>(await db.query(`select id_me,version,xac_nhan,xac_nhan_boi,last_changed_by,last_change_source from public.members where id='${id}'`)).rows[0];
 
 let x=await as(mem, call('V1',[{id:'C1',assign:true,version:1},{id:'C2',assign:true,version:1}]));
@@ -74,8 +60,8 @@ x=await as(mem, call('V1',[{id:'C1',assign:false,version:2}],'  '));
 ok(x.e && /Thieu ten/.test(x.e),'thieu ten bi chan');
 x=await as(none, call('V1',[{id:'C1',assign:false,version:2}]));
 ok(x.e && /Chua dang nhap/.test(x.e),'khong vai tro bi chan');
-x=await as(null, call('V1',[{id:'C1',assign:false,version:2}]));
-ok(!!x.e,'anon khong goi duoc: '+x.e);
+x=await as('guest', call('V1',[{id:'C1',assign:false,version:2}]));
+ok(x.e && /Chua dang nhap/.test(x.e),'guest khong goi duoc: '+x.e);
 x=await as(mem, call('V1',[{id:'C1',assign:'yes',version:2}]));
 ok(x.e && /Thieu lua chon/.test(x.e),'assign khong phai boolean bi chan');
 x=await as(mem, call('V1',[{id:'C1',assign:false,version:2},{id:'C1',assign:false,version:2}]));
@@ -88,9 +74,7 @@ x=await as(mem, call('V2',[{id:'C1',assign:false,version:3}]));
 ok(!x.e && (await row('C1')).id_me==='','go me V2 cua C1');
 x=await as(adm, call('V1',[{id:'C1',assign:true,version:4}]));
 ok(!x.e && (await row('C1')).last_change_source==='admin_direct','admin goi duoc, nguon admin_direct');
-x=await as(mem, `update public.members set id_me='V2' where id='C1' returning id`);
-ok(x.e || x.r.rows.length===0,'thanh vien van khong ghi thang bang members');
-x=await as(mem, `select * from public.save_members('[{"id":"C1","ho_ten":"CON 1","doi":6,"id_me":"V2","expected_version":5}]'::jsonb)`);
+x=await as(mem, `select * from public.save_members('[{"id":"C1","ho_ten":"CON 1","doi":6,"id_me":"V2","expected_version":5}]'::jsonb,'__ROLE__')`);
 ok(x.e && /Chi Admin/.test(x.e),'save_members van chi Admin');
 console.log(`\n${pass} dat, ${fail} truot`);
 process.exit(fail?1:0);

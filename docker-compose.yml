@@ -1,0 +1,45 @@
+# Triển khai trên Coolify (Docker Compose): 2 container
+#   app = frontend + backend Node (cổng 3000, Coolify gắn domain + HTTPS)
+#   db  = PostgreSQL 16 riêng cho gia phả (không mở cổng ra ngoài)
+# Biến bắt buộc đặt trên Coolify: POSTGRES_PASSWORD, ADMIN_PASSWORD,
+# MEMBER_PASSWORD. Tùy chọn nhắc giỗ email: RESEND_API_KEY,
+# REMINDER_FROM_EMAIL.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      SERVICE_URL_APP_3000: /
+      DATABASE_URL: postgres://giapha:${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trên Coolify}@db:5432/giapha
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Đặt ADMIN_PASSWORD trên Coolify}
+      MEMBER_PASSWORD: ${MEMBER_PASSWORD:?Đặt MEMBER_PASSWORD trên Coolify}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      REMINDER_FROM_EMAIL: ${REMINDER_FROM_EMAIL:-}
+      PORT: "3000"
+      MEDIA_DIR: /data/media
+    volumes:
+      - media:/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: giapha
+      POSTGRES_DB: giapha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trên Coolify}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U giapha -d giapha"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  media:
+  pgdata:

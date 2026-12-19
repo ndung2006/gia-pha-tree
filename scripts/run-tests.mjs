@@ -1,8 +1,7 @@
-// Chạy toàn bộ test thuần (không cần Supabase) — dùng cho `npm test` và CI.
+// Chạy toàn bộ test thuần (không cần server/DB) — dùng cho `npm test` và CI.
 // Test .ts được đóng gói bằng esbuild (có sẵn qua vite) ra thư mục tạm rồi chạy.
-// Ba test cần Postgres giả lập (test-save-members, test-xac-nhan-migration,
-// test-gan-me-thanh-vien)
-// không chạy ở đây.
+// Test cần PostgreSQL chạy riêng: npm run test:server (integration backend)
+// và node scripts/test-gan-me-thanh-vien.mjs (hàm set_child_mother).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

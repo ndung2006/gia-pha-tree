@@ -1,7 +1,7 @@
 // Kiểm tra dữ liệu tự động R1–R9 (mục 3 cải tiến 12/12/2026).
 // Module dùng chung cho app (import qua dataRules.d.ts), script
 // scripts/validate-csv.mjs và bước kiểm tra trước khi xuất/in.
-// Thuần logic, không phụ thuộc React/Supabase: nhận mảng member dạng
+// Thuần logic, không phụ thuộc React/server: nhận mảng member dạng
 // object 23 cột (doi/thu_tu có thể là số hoặc chuỗi số, chua_xac_minh
 // boolean hoặc '1'/'').
 //

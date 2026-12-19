@@ -316,7 +316,7 @@ export function MemberDetailDrawer({
               {untickReason && <>{untickReason}{confirmTime ? ` — ${confirmTime}` : ''}. </>}
               {!confirmedWho && !untickReason && 'Chưa ai xác nhận. Nút xác nhận ở cuối hồ sơ. '}
               {!confirmationAvailable &&
-                ' Luồng xác nhận chưa kích hoạt trên Supabase (cần chạy schema.sql).'}
+                ' Luồng xác nhận chưa dùng được.'}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button
@@ -748,7 +748,7 @@ export function MemberDetailDrawer({
               )}
               {confirmError && <p className="mt-1.5 text-base font-semibold text-rose-700">{confirmError}</p>}
               {!confirmationAvailable && (
-                <p className="mt-1.5 text-base text-amber-900">Luồng xác nhận chưa kích hoạt trên Supabase.</p>
+                <p className="mt-1.5 text-base text-amber-900">Luồng xác nhận chưa dùng được.</p>
               )}
             </div>
           )}

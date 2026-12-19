@@ -559,8 +559,8 @@ export function App() {
                   }`}
                   title={
                     store.realtimeStatus === 'connected'
-                      ? 'Đã kết nối đồng bộ tức thì Supabase Real-time'
-                      : 'Chế độ Offline/Local (Điền VITE_SUPABASE_URL & KEY vào .env để đồng bộ đám mây)'
+                      ? 'Đã kết nối đồng bộ tức thì với máy chủ gia phả'
+                      : 'Chưa đăng nhập — đang xem dữ liệu mẫu; đăng nhập để xem dữ liệu thật'
                   }
                 >
                   {store.realtimeStatus === 'connected' ? (
@@ -1342,11 +1342,10 @@ export function App() {
             open={backupModalOpen}
             members={store.members}
             requests={store.requests}
-            supabaseNeedsSeed={store.supabaseNeedsSeed}
-            isSupabaseConfigured={store.isSupabaseConfigured}
+            needsSeed={store.needsSeed}
             editorName={store.editorName}
             onEditorNameChange={store.setEditorName}
-            onSeedBundledToSupabase={store.seedBundledCsvToSupabase}
+            onSeedBundled={store.seedBundledCsv}
             onCommitImport={(plan, label, ctx) =>
               store.commitComparedChanges({
                 plan,

@@ -220,8 +220,8 @@ export const AdminBranchEditorTab: React.FC<AdminBranchEditorTabProps> = ({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            // Lệnh 021: quyền mở tab lấy từ phiên đăng nhập Admin (Supabase
-            // Auth + RLS), không hỏi lại mật khẩu ở đây.
+            // Lệnh 021: quyền mở tab lấy từ phiên đăng nhập Admin (server
+            // kiểm tra vai trò), không hỏi lại mật khẩu ở đây.
             if (!onVerifyPassword()) {
               setPassErr('Chưa đăng nhập Admin. Hãy đăng xuất rồi đăng nhập bằng nút Đăng nhập Admin.');
             } else {

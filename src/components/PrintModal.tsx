@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Printer, Download, Search, BookOpen, Image as ImageIcon } from 'lucide-react';
 import type { AppSettings, Member } from '../types/genealogy';
 import { checkStatsConsistency, computeDataStats } from '../utils/dataRules.mjs';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { FinalExportSection, type FinalExportReason } from './FinalExportSection';
 import { isMobileOrIOS, MOBILE_EXPORT_WARNING } from '../utils/device';
 import {
@@ -129,21 +129,13 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
   const choiceInfo = PRINT_CHOICES.find((c) => c.id === printChoice)!;
 
   const loadEditions = useCallback(async () => {
-    if (!supabase) {
-      setEditionsNote('Chưa nối Supabase nên không lưu được lịch sử ấn bản.');
-      return;
+    try {
+      const data = await api.get<{ editions: PrintEdition[] }>('/api/print-editions');
+      setEditions(data.editions ?? []);
+      setEditionsNote('');
+    } catch {
+      setEditionsNote('Chưa đọc được lịch sử ấn bản từ máy chủ.');
     }
-    const { data, error } = await supabase
-      .from('print_editions')
-      .select('id, created_at, scope_kind, scope_label, people_count, file_name')
-      .order('created_at', { ascending: false })
-      .limit(20);
-    if (error) {
-      setEditionsNote('Chưa đọc được lịch sử ấn bản (bảng print_editions có thể chưa có — cần chạy migration).');
-      return;
-    }
-    setEditions((data ?? []) as PrintEdition[]);
-    setEditionsNote('');
   }, []);
 
   useEffect(() => {
@@ -229,20 +221,19 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
       }));
       downloadCanvasPng(res.canvas, res.fileName);
       setDownloadMsg(`Đã tải ảnh ${res.fileName} (${res.width}×${res.height}px, ${res.peopleCount} người).`);
-      if (supabase) {
-        const { error } = await supabase.from('print_editions').insert({
+      try {
+        await api.post('/api/print-editions', {
           scope_kind: scope.kind,
           scope_label: res.label,
           people_count: res.peopleCount,
           file_name: res.fileName,
         });
-        if (error) {
-          setDownloadMsg(
-            (msg) => `${msg} (Chưa lưu được ấn bản vào lịch sử: ${error.message})`,
-          );
-        } else {
-          loadEditions();
-        }
+        loadEditions();
+      } catch (err) {
+        setDownloadMsg(
+          (msg) =>
+            `${msg} (Chưa lưu được ấn bản vào lịch sử: ${err instanceof Error ? err.message : 'lỗi không rõ'})`,
+        );
       }
     } catch (err: unknown) {
       setDownloadMsg(
@@ -290,14 +281,16 @@ export function PrintModal({ open, onClose, members, settings, avatarUrls, isAdm
     setDownloadMsg(
       `Đã tải bản cuối ${fileName} (${res.width}×${res.height}px, ${res.peopleCount} người).`,
     );
-    if (supabase) {
-      const { error } = await supabase.from('print_editions').insert({
+    try {
+      await api.post('/api/print-editions', {
         scope_kind: 'all',
         scope_label: `Bản cuối — ${res.label}`,
         people_count: res.peopleCount,
         file_name: fileName,
       });
-      if (!error) loadEditions();
+      loadEditions();
+    } catch {
+      // Lịch sử ấn bản lỗi không chặn bản in đã tải.
     }
   };
 

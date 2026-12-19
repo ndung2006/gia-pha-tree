@@ -1,12 +1,11 @@
-import { supabase } from '../lib/supabase';
+import { mediaFileUrl, mediaPathFromUrl } from '../lib/api';
 
 /**
- * Bản Nâng cấp: nén ảnh phía trình duyệt + tải file lên Supabase Storage
- * bucket riêng tư `gia-pha-media` (link ký hạn 6 giờ). Mọi hàm đều ném lỗi có thông điệp tiếng
- * Việt khi chưa nối Supabase / bucket chưa tồn tại — nơi gọi phải bắt lỗi và
- * suy giảm nhẹ nhàng (ẩn tính năng), không làm crash app.
+ * Bản Nâng cấp: nén ảnh phía trình duyệt + tải file lên kho media của
+ * server tự host (thư mục MEDIA_DIR, phục vụ qua endpoint có đăng nhập).
+ * Mọi hàm ném lỗi có thông điệp tiếng Việt khi server từ chối — nơi gọi
+ * phải bắt lỗi và suy giảm nhẹ nhàng, không làm crash app.
  */
-export const MEDIA_BUCKET = 'gia-pha-media';
 
 /**
  * Thu nhỏ ảnh xuống tối đa `maxSize` px (cạnh dài nhất) và nén JPEG.
@@ -57,101 +56,66 @@ async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 
-function extForBlob(blob: Blob, fallback: string): string {
-  const type = blob.type || '';
-  if (type.includes('jpeg') || type.includes('jpg')) return 'jpg';
-  if (type.includes('png')) return 'png';
-  if (type.includes('webp')) return 'webp';
-  if (type.includes('webm')) return 'webm';
-  if (type.includes('mp4') || type.includes('m4a')) return 'm4a';
-  if (type.includes('mpeg') || type.includes('mp3')) return 'mp3';
-  if (type.includes('ogg')) return 'ogg';
-  if (type.includes('wav')) return 'wav';
-  return fallback;
-}
-
 /**
- * Tải 1 file (ảnh đã nén / audio) lên bucket riêng tư, trả về đường dẫn file.
- * Ảnh đại diện: `avatars/<memberId>/avatar-<timestamp>-<ngẫu nhiên>.<ext>`
- * — policy Storage chỉ cho Thành viên tải vào thư mục `avatars/`
- * ((storage.foldername(name))[1] = 'avatars'), nên avatar bắt buộc nằm
- * dưới tiền tố này. Ảnh tư liệu/audio (chỉ Admin tải):
- * `<memberId>/<kind>-<timestamp>-<ngẫu nhiên>.<ext>`.
- * Tên file kèm thời gian + ngẫu nhiên để không ghi đè file cũ.
- * Hàm đọc link ký (signedMediaUrl/resolveMediaUrls) nhận đường dẫn thuần
- * nên chạy nguyên với đường dẫn avatar mới.
+ * Tải 1 file (ảnh đã nén / audio) lên server, trả về đường dẫn trong kho.
+ * Server tự đặt tên file: ảnh đại diện `avatars/<memberId>/...` (Thành viên
+ * được tải), ảnh tư liệu/audio `<memberId>/...` (chỉ Admin).
  */
 export async function uploadMediaFile(
   memberId: string,
   kind: 'avatar' | 'photo' | 'audio',
   blob: Blob,
 ): Promise<string> {
-  if (!supabase) throw new Error('Chưa nối Supabase nên chưa tải được file.');
-  const ext = extForBlob(blob, kind === 'audio' ? 'webm' : 'jpg');
-  const fileName = `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const path = kind === 'avatar' ? `avatars/${memberId}/${fileName}` : `${memberId}/${fileName}`;
-  const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, blob, {
-    contentType: blob.type || (kind === 'audio' ? 'audio/webm' : 'image/jpeg'),
-    cacheControl: '31536000',
-    upsert: false,
-  });
-  if (error) {
-    throw new Error(
-      `Không tải được file lên kho lưu trữ: ${error.message}. ` +
-        'Nếu là lần đầu tải ảnh, Admin cần chạy lại supabase/schema.sql để tạo kho ảnh gia-pha-media.',
+  const contentType = blob.type || (kind === 'audio' ? 'audio/webm' : 'image/jpeg');
+  let res: Response;
+  try {
+    res = await fetch(
+      `/api/media/upload?memberId=${encodeURIComponent(memberId)}&kind=${kind}`,
+      {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': contentType },
+        body: blob,
+      },
     );
+  } catch {
+    throw new Error('Không kết nối được máy chủ để tải file.');
   }
-  // Bucket riêng tư: lưu đường dẫn file vào DB, hiển thị bằng link ký.
-  return path;
+  const data = (await res.json().catch(() => null)) as { path?: string; error?: string } | null;
+  if (!res.ok || !data?.path) {
+    throw new Error(data?.error || `Không tải được file lên kho lưu trữ (lỗi ${res.status}).`);
+  }
+  return data.path;
 }
 
-/** Lấy đường dẫn trong bucket từ URL công khai/link ký/đường dẫn thuần. */
+/** Lấy đường dẫn trong kho từ URL hiển thị/đường dẫn thuần. */
 export function storagePathFromUrl(url: string): string | null {
-  if (!url) return null;
-  if (!url.startsWith('http')) return url;
-  for (const kind of ['public', 'sign', 'authenticated']) {
-    const marker = `/storage/v1/object/${kind}/${MEDIA_BUCKET}/`;
-    const idx = url.indexOf(marker);
-    if (idx !== -1) return decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
-  }
-  return null;
+  return mediaPathFromUrl(url);
 }
 
-/** Link ký hạn 6 giờ cho 1 file trong bucket riêng tư. */
+/** URL hiển thị 1 file trong kho (endpoint kiểm tra đăng nhập). */
 export async function signedMediaUrl(pathOrUrl: string): Promise<string> {
-  const path = storagePathFromUrl(pathOrUrl);
-  if (!supabase || !path) return pathOrUrl;
-  const { data, error } = await supabase.storage
-    .from(MEDIA_BUCKET)
-    .createSignedUrl(path, 6 * 60 * 60);
-  return error || !data ? pathOrUrl : data.signedUrl;
+  return mediaFileUrl(pathOrUrl);
 }
 
-/** Đổi url của nhiều hàng media thành link ký (hạn 6 giờ) để hiển thị. */
+/** Đổi url của nhiều hàng media thành URL hiển thị. */
 export async function resolveMediaUrls<T extends { url: string }>(rows: T[]): Promise<T[]> {
-  if (!supabase || rows.length === 0) return rows;
-  const paths = rows.map((r) => storagePathFromUrl(r.url));
-  const need = paths.filter((x): x is string => Boolean(x));
-  if (need.length === 0) return rows;
-  const { data, error } = await supabase.storage
-    .from(MEDIA_BUCKET)
-    .createSignedUrls(need, 6 * 60 * 60);
-  if (error || !data) return rows;
-  const byPath = new Map(data.map((d) => [d.path, d.signedUrl]));
-  return rows.map((r, i) => {
-    const signed = paths[i] ? byPath.get(paths[i] as string) : undefined;
-    return signed ? { ...r, url: signed } : r;
-  });
+  return rows.map((r) => ({ ...r, url: mediaFileUrl(r.url) }));
 }
 
-/** Xóa file trong bucket theo đường dẫn/link ký. Lỗi được bỏ qua (best effort). */
+/** Xóa file trong kho theo đường dẫn/URL. Lỗi được bỏ qua (best effort). */
 export async function deleteMediaFile(url: string): Promise<void> {
-  if (!supabase || !url) return;
-  const path = storagePathFromUrl(url);
+  const path = mediaPathFromUrl(url);
   if (!path) return;
   try {
-    await supabase.storage.from(MEDIA_BUCKET).remove([path]);
+    await fetch('/api/media/file', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path }),
+    });
   } catch {
-    // File mồ côi trong bucket không ảnh hưởng app — bỏ qua.
+    // File mồ côi trong kho không ảnh hưởng app — bỏ qua.
   }
 }
+

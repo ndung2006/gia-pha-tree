@@ -9,7 +9,7 @@ interface Props {
   rootId: string;
   members: Member[];
   pendingRequests: PendingRequest[];
-  /** false = chưa chạy migration mục 4 trên Supabase. */
+  /** false = luồng xác nhận chưa dùng được. */
   available: boolean;
   loading: boolean;
   /** Lệnh 016: bấm "Xác nhận" -> tích xanh ngay (chỉ cần tên). */

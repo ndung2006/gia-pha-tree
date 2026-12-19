@@ -40,8 +40,7 @@ interface Props {
 /**
  * Bản Nâng cấp trong bảng chi tiết: ảnh đại diện, kho ảnh tư liệu,
  * ký ức & lời kể kèm ghi âm. Thành viên tải/đổi ảnh đại diện trực tiếp; kho ảnh/ký ức Admin mới tải/sửa/xóa.
- * Bảng chưa tồn tại trên Supabase (chưa chạy migration) thì mục tương ứng
- * ẩn đi; Admin thấy một dòng nhắc kích hoạt.
+ * Server tự host luôn có đủ bảng nên mục này luôn bật sau đăng nhập.
  */
 export function MemberMediaSections(props: Props) {
   const { member, role, media, stories, mediaAvailable, storiesAvailable } = props;
@@ -53,9 +52,8 @@ export function MemberMediaSections(props: Props) {
     if (!isAdmin) return null;
     return (
       <div className="rounded-xl border border-dashed border-amber-400 bg-amber-50 p-3 text-xs text-amber-900">
-        Ảnh đại diện, kho ảnh, ký ức &amp; lời kể chưa bật trên Supabase. Admin chạy lại file{' '}
-        <span className="font-mono">supabase/schema.sql</span> trong SQL Editor rồi tải lại trang là
-        dùng được.
+        Ảnh đại diện, kho ảnh, ký ức &amp; lời kể chưa dùng được. Hãy tải lại trang
+        hoặc kiểm tra máy chủ.
       </div>
     );
   }

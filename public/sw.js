@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gia-pha-mau-v1';
+const CACHE_NAME = 'gia-pha-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -28,8 +28,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Bypass Supabase API & realtime websocket calls
-  if (url.hostname.includes('supabase') || url.hostname.includes('supabase.in')) {
+  // Không cache API/media của server (dữ liệu + file có đăng nhập, SSE).
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
     return;
   }
 

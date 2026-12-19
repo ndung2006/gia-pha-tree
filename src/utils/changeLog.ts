@@ -5,7 +5,7 @@ import { CHANGE_SOURCE_LABELS } from '../types/genealogy';
 export const LS_EDITOR_NAME_KEY = 'gia_pha_editor_name_v1';
 
 export const CHANGE_LOG_NOT_ACTIVATED_MSG =
-  'Nhật ký chưa kích hoạt — cần chạy migration-2026-12-12-nhat-ky-sua.sql trên Supabase';
+  'Nhật ký sửa chưa đọc được từ máy chủ';
 
 export function loadEditorName(): string {
   try {
@@ -89,7 +89,7 @@ export const CHANGE_CONTEXT_COLUMNS = [
   'last_request_id',
 ] as const;
 
-/** Lỗi Supabase có phải do chưa có cột ngữ cảnh nhật ký (chưa chạy migration)? */
+/** Lỗi có phải do thiếu cột ngữ cảnh nhật ký? (giữ cho test cũ) */
 export function isMissingChangeContextColumnError(error: {
   message?: string;
   code?: string;
@@ -102,7 +102,7 @@ export function isMissingChangeContextColumnError(error: {
   );
 }
 
-/** Lỗi Supabase có phải do chưa có bảng member_changes (chưa chạy migration)? */
+/** Lỗi có phải do thiếu bảng member_changes? (giữ cho test cũ) */
 export function isMissingMemberChangesTableError(error: {
   message?: string;
   code?: string;

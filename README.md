@@ -30,99 +30,94 @@ giữa khổ; họ đông người cây sẽ trải rộng hơn):
 
 ## Cần chuẩn bị
 
-- Tài khoản [Supabase](https://supabase.com) (gói Free đủ dùng cho một họ).
-- Tài khoản [Vercel](https://vercel.com) để triển khai web (gói Free).
-- [Node.js](https://nodejs.org) 18 trở lên nếu chạy thử trên máy.
+- Một máy chủ có [Coolify](https://coolify.io) + Docker (hoặc Docker Compose
+  thuần). App chạy 2 container: `app` (frontend + backend Node) và `db`
+  (PostgreSQL 16 riêng cho gia phả). Không cần Supabase/Vercel nữa — dữ liệu,
+  đăng nhập, ảnh/ghi âm và đồng bộ realtime đều nằm trên máy của bạn.
+- Một domain trỏ về máy chủ để Coolify cấp HTTPS (khuyến nghị mạnh nếu mở
+  cho con cháu truy cập qua Internet, vì dữ liệu có số điện thoại/địa chỉ).
+- [Node.js](https://nodejs.org) 20 trở lên nếu chạy thử trên máy cá nhân.
 
-## Cài đặt từng bước
+## Cài đặt trên Coolify
 
-### 1. Lấy mã nguồn
+### 1. Tạo ứng dụng từ repo
 
-Đăng nhập GitHub, bấm Fork ở góc trên phải để có bản riêng (cần bản này để Vercel tự cập nhật). Không dùng GitHub thì bấm Code > Download ZIP.
+Trong Coolify: **+ New → Application → Public/Private Repository**, chọn repo
+này, **Build Pack: Docker Compose**, file compose là `docker-compose.yml` ở
+thư mục gốc. Gán domain cho service `app` (cổng 3000). Service `db` không
+gán domain, không mở cổng ra ngoài.
 
-### 2. Tạo project Supabase
+### 2. Đặt biến môi trường
 
-Tạo project mới của riêng dòng họ bạn, chọn vùng gần Việt Nam
-(Singapore). Đặt mật khẩu database và lưu lại cẩn thận.
+| Biến | Bắt buộc | Ý nghĩa |
+|---|---|---|
+| `POSTGRES_PASSWORD` | Có | Mật khẩu PostgreSQL (chuỗi ngẫu nhiên dài; chỉ dùng nội bộ giữa 2 container) |
+| `ADMIN_PASSWORD` | Có | Mật khẩu Admin lần đầu (tối thiểu 6 ký tự) |
+| `MEMBER_PASSWORD` | Có | Mật khẩu Thành viên dùng chung lần đầu |
+| `RESEND_API_KEY` | Không | Khóa Resend để gửi email nhắc giỗ; để trống thì chỉ nhắc trong app |
+| `REMINDER_FROM_EMAIL` | Không | Địa chỉ gửi email nhắc giỗ đã xác thực trên Resend |
 
-### 3. Chạy file SQL
+`ADMIN_PASSWORD`/`MEMBER_PASSWORD` chỉ dùng để tạo tài khoản khi database
+còn trống. Sau đó đổi mật khẩu trong app (mục Phê duyệt → Đổi mật khẩu);
+đổi hai biến này trên Coolify không còn tác dụng. Quên mật khẩu Admin thì
+phải đặt lại trực tiếp trong database (bảng `users`) hoặc khôi phục từ bản
+sao lưu — hãy giữ mật khẩu Admin cẩn thận.
 
-Mở **SQL Editor → New query**, dán toàn bộ nội dung `supabase/schema.sql`
-và chạy. File này tạo đủ bảng, bucket ảnh `gia-pha-media`, hàm lưu chỉ
-Admin và bật RLS: chưa đăng nhập (anon) không đọc, không ghi được gì;
-Thành viên chỉ đọc + gửi đề xuất; chỉ Admin ghi dữ liệu chính.
+### 3. Deploy và đăng nhập lần đầu
 
-### 4. Tạo tài khoản đăng nhập
+Bấm **Deploy**. Server tự tạo bảng (chạy `server/schema.sql`, an toàn khi
+chạy lại), tạo 2 tài khoản từ biến môi trường và phục vụ web. Chưa đăng
+nhập chỉ thấy dữ liệu mẫu họ "Mẫu"; đăng nhập Admin bằng mật khẩu đã đặt,
+dùng nút nạp dữ liệu mẫu để xem thử, rồi xóa mẫu và nhập CSV của dòng họ
+bạn (23 cột như `data/gia-pha-mau.csv`, kiểm tra trước bằng
+`node scripts/validate-csv.mjs <file.csv>`, nhập qua giao diện có màn hình
+So sánh trước khi lưu).
 
-Trong **Authentication → Sign In / Providers**, tắt "Confirm email" và tắt
-"Allow new users to sign up". Trong **Authentication → Users**, tạo hai
-tài khoản với email do bạn tự chọn (email chỉ là tên tài khoản ẩn, người
-dùng không phải gõ; có thể là địa chỉ tự đặt, không cần hộp thư thật):
+Ảnh kèm theo là bản không chữ; thay bằng ảnh của dòng họ bạn trong
+`public/images/`, `public/icon-192.png`, `public/icon-512.png` rồi deploy lại.
 
-- một email cho tài khoản Admin
-- một email cho tài khoản Thành viên dùng chung
+### 4. Sao lưu (quan trọng)
 
-Ghi lại hai email này để điền ở bước 5. Hai email sẽ nằm trong mã chạy
-trên trình duyệt (ai mở trang cũng xem được), vì vậy đừng dùng email cá
-nhân nếu không muốn lộ. Tự đặt mật khẩu của riêng bạn (tối thiểu 6 ký tự). Bản này không có mật
-khẩu mặc định ở bất kỳ đâu. Gán vai trò bằng `app_metadata.role`
-(`admin` / `member`) cho từng tài khoản trong Authentication → Users.
+Dữ liệu nằm ở 2 volume của Compose: `pgdata` (PostgreSQL) và `media`
+(ảnh/ghi âm). Sao lưu định kỳ cả hai ra ngoài máy chủ, ví dụ:
 
-### 5. Điền biến môi trường
-
-Sao chép `.env.example` thành `.env` và điền URL + anon/publishable key
-của project Supabase của bạn (Settings → API Keys), cùng hai email đã tạo
-ở bước 4:
-
+```bash
+# Sao lưu database (chạy trên máy chủ, thay <db-container> bằng tên container db)
+docker exec <db-container> pg_dump -U giapha -d giapha -Fc > gia-pha-$(date +%F).dump
+# Sao lưu ảnh/ghi âm: nén volume media (tìm đường dẫn bằng docker volume inspect)
 ```
-VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
-VITE_ADMIN_EMAIL=
-VITE_MEMBER_EMAIL=
-```
 
-Thiếu `VITE_ADMIN_EMAIL` hoặc `VITE_MEMBER_EMAIL` thì app báo "Chưa cấu
-hình" và không đăng nhập được.
+Khôi phục database: `pg_restore -U giapha -d giapha --clean <file.dump>`
+vào container `db`, đồng thời khôi phục thư mục media tương ứng. Nên thử
+khôi phục một lần trước khi nhập dữ liệu thật. Coolify cũng có lịch sao lưu
+database tích hợp nếu bạn dùng database resource riêng, nhưng bản Compose
+này tự quản volume nên hãy tự đặt lịch sao lưu cho cả `pgdata` và `media`.
 
-### 6. Chạy thử và deploy Vercel
+### Chạy thử trên máy cá nhân (không Coolify)
+
+Cần một PostgreSQL đang chạy, rồi:
 
 ```bash
 npm install
-npm run dev      # xem thử trên máy
-npm run build    # bản triển khai
+DATABASE_URL=postgres://giapha:mat-khau@localhost:5432/giapha \
+ADMIN_PASSWORD=admin123 MEMBER_PASSWORD=member123 \
+MEDIA_DIR=./media npm run build && npm start   # mở http://localhost:3000
 ```
 
-Deploy lên Vercel: import thư mục này thành project mới, đặt bốn biến môi
-trường `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ADMIN_EMAIL`,
-`VITE_MEMBER_EMAIL` ở mục Environment Variables (Production), rồi Deploy.
+Hoặc dùng luôn Docker Compose: đặt `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`,
+`MEMBER_PASSWORD` trong file `.env` rồi `docker compose up -d --build`.
 
-Supabase gói Free tự tạm dừng project sau khoảng 7 ngày không có truy
-cập. App có sẵn lịch chạy hằng ngày `/api/keep-alive` (khai báo trong
-`vercel.json`) đọc nhẹ database để giữ project hoạt động, không phụ thuộc
-nhắc giỗ hay email. Lịch này dùng các biến Supabase ở trên, không cần cấu
-hình thêm; nếu đặt `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` thì nó
-dùng khóa server. Nhắc giỗ qua email là tùy chọn: đặt
-thêm biến phía server `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
-`RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, `CRON_SECRET` trên Vercel
-(tuyệt đối không tiền tố `VITE_`, không đưa vào code/repo).
-
-### 7. Nạp dữ liệu mẫu, rồi nhập họ của bạn
-
-- Đăng nhập Admin, dùng nút nạp dữ liệu mẫu để xem thử họ "Mẫu"
-  (`data/gia-pha-mau.csv`, 23 cột).
-- Khi dùng thật: xóa dữ liệu mẫu, chuẩn bị file CSV của dòng họ bạn theo
-  đúng 23 cột của file mẫu, kiểm tra bằng
-  `node scripts/validate-csv.mjs <file.csv>`, rồi đăng nhập Admin và nhập
-  qua giao diện (có màn hình So sánh trước khi lưu).
-- Ảnh kèm theo là bản không chữ; thay bằng ảnh của dòng họ bạn trong
-  `public/images/`, `public/icon-192.png`, `public/icon-512.png`.
+Kiểm thử: `npm test` (logic thuần), `npm run test:server` (integration
+backend trên PostgreSQL giả lập PGlite), `npm run build`.
 
 ## Đăng nhập
 
 Màn hình đầu chỉ có ô mật khẩu Thành viên và nút đăng nhập Admin riêng.
-Quyền sửa lấy từ vai trò trong phiên đăng nhập. Admin đổi mật khẩu bằng
-nút "Đổi mật khẩu" trong app; quên mật khẩu thì đặt lại trong Supabase
-Dashboard (Authentication → Users).
+Phiên đăng nhập là cookie HttpOnly do server đặt (30 ngày); server kiểm tra
+vai trò cho mọi thao tác — Thành viên xem, gửi đề xuất, xác nhận thông tin,
+gán mẹ cho con, tải ảnh đại diện; Admin toàn quyền. Admin đổi mật khẩu của
+mình và đặt lại mật khẩu Thành viên trong app; đổi xong các phiên cũ của
+vai trò đó bị đăng xuất.
 
 Tài khoản Thành viên là tài khoản dùng chung cho cả họ, nên app không biết
 chắc ai đang bấm: người có mật khẩu Thành viên có thể gõ tên người khác khi

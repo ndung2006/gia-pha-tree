@@ -173,11 +173,10 @@ interface AdminBackupModalProps {
   open: boolean;
   members: Member[];
   requests: PendingRequest[];
-  supabaseNeedsSeed: boolean;
-  isSupabaseConfigured: boolean;
+  needsSeed: boolean;
   editorName: string;
   onEditorNameChange: (name: string) => void;
-  onSeedBundledToSupabase: () => Promise<void>;
+  onSeedBundled: () => Promise<void>;
   /** Ghi theo kế hoạch đã xác nhận ở màn hình So sánh (mục 2). */
   onCommitImport: (
     plan: SelectedWritePlan,
@@ -203,11 +202,10 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
   open,
   members,
   requests,
-  supabaseNeedsSeed,
-  isSupabaseConfigured,
+  needsSeed,
   editorName,
   onEditorNameChange,
-  onSeedBundledToSupabase,
+  onSeedBundled,
   onCommitImport,
   fetchAllMemberChanges,
   fetchChangesForMembers,
@@ -452,14 +450,14 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4 text-xs">
-          {isSupabaseConfigured && supabaseNeedsSeed && (
+          {needsSeed && (
             <div className="p-3.5 rounded-xl bg-amber-100 border border-amber-400 text-amber-950 space-y-2">
               <div className="font-bold">
-                ☁️ Bảng `members` trên Supabase hiện đang trống (0 bản ghi)!
+                ☁️ Bảng `members` trên máy chủ hiện đang trống (0 bản ghi)!
               </div>
               <p>
                 Bạn có thể bấm nút bên dưới để nạp ngay toàn bộ thành viên mẫu từ CSV lên
-                Supabase (tương đương chạy lệnh <code>npm run seed</code>).
+                máy chủ để xem thử, rồi xóa và nhập dữ liệu thật của dòng họ.
               </p>
               <button
                 type="button"
@@ -467,15 +465,15 @@ export const AdminBackupModal: React.FC<AdminBackupModalProps> = ({
                 onClick={async () => {
                   setBusy(true);
                   try {
-                    await onSeedBundledToSupabase();
-                    setStatusMsg('✅ Đã đồng bộ thành viên mẫu lên Supabase thành công!');
+                    await onSeedBundled();
+                    setStatusMsg('✅ Đã nạp thành viên mẫu lên máy chủ thành công!');
                   } finally {
                     setBusy(false);
                   }
                 }}
                 className="px-3.5 py-2 rounded-lg bg-red-800 hover:bg-red-900 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <CloudUpload className="w-4 h-4" /> Nạp thành viên mẫu lên Supabase ngay
+                <CloudUpload className="w-4 h-4" /> Nạp thành viên mẫu lên máy chủ ngay
               </button>
             </div>
           )}

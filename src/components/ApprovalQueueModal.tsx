@@ -30,7 +30,7 @@ interface ApprovalQueueModalProps {
     opts?: { disputeReason?: string },
   ) => Promise<void>;
   onReject: (req: PendingRequest) => Promise<void>;
-  onUpdatePasswords: (newAdminPass: string) => Promise<void>;
+  onUpdatePasswords: (newPass: string, role?: 'admin' | 'member') => Promise<void>;
   /** Bản Nâng cấp: cài đặt nhắc giỗ qua email. */
   onUpdateReminderSettings?: (email: string, daysBefore: number, printText?: { ten_ho: string; cau_doi_trai: string; cau_doi_phai: string }) => Promise<void>;
   onClose: () => void;
@@ -60,6 +60,7 @@ export const ApprovalQueueModal: React.FC<ApprovalQueueModalProps> = ({
 
   // Password form state
   const [adminPass, setAdminPass] = useState('');
+  const [memberPass, setMemberPass] = useState('');
   const [passMsg, setPassMsg] = useState('');
   // Nhắc giỗ qua email (bản Nâng cấp)
   const [reminderEmail, setReminderEmail] = useState(settings.reminder_email ?? '');
@@ -113,9 +114,19 @@ export const ApprovalQueueModal: React.FC<ApprovalQueueModalProps> = ({
     e.preventDefault();
     setPassMsg('');
     try {
-      await onUpdatePasswords(adminPass);
-      setAdminPass('');
-      setPassMsg('✅ Đã đổi mật khẩu Admin thành công!');
+      const done: string[] = [];
+      if (adminPass.trim()) {
+        await onUpdatePasswords(adminPass, 'admin');
+        setAdminPass('');
+        done.push('Admin');
+      }
+      if (memberPass.trim()) {
+        await onUpdatePasswords(memberPass, 'member');
+        setMemberPass('');
+        done.push('Thành viên');
+      }
+      if (done.length === 0) throw new Error('Hãy nhập mật khẩu mới cho Admin và/hoặc Thành viên.');
+      setPassMsg(`✅ Đã đổi mật khẩu ${done.join(' và ')} thành công!`);
     } catch (err: any) {
       setPassMsg(`❌ ${err?.message || 'Lỗi cập nhật mật khẩu'}`);
     }
@@ -560,8 +571,9 @@ export const ApprovalQueueModal: React.FC<ApprovalQueueModalProps> = ({
                 <KeyRound className="w-4 h-4" /> Đổi mật khẩu Admin
               </div>
               <p className="text-stone-600">
-                Đổi mật khẩu tài khoản Admin của chính bạn. Mật khẩu Thành viên do
-                quản trị đặt lại trong Supabase Dashboard.
+                Đổi mật khẩu Admin của chính bạn và/hoặc đặt lại mật khẩu Thành viên
+                dùng chung. Để trống ô nào thì giữ nguyên mật khẩu đó. Đổi xong, các
+                phiên đăng nhập cũ của vai trò đó sẽ bị đăng xuất.
               </p>
               <div>
                 <label className="block font-semibold text-stone-700 mb-1">
@@ -571,6 +583,18 @@ export const ApprovalQueueModal: React.FC<ApprovalQueueModalProps> = ({
                   type="password"
                   value={adminPass}
                   onChange={(e) => setAdminPass(e.target.value)}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg font-mono text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-stone-700 mb-1">
+                  Mật khẩu Thành viên mới (tối thiểu 6 ký tự, để trống nếu không đổi)
+                </label>
+                <input
+                  type="password"
+                  value={memberPass}
+                  onChange={(e) => setMemberPass(e.target.value)}
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg font-mono text-sm"
                 />
               </div>
